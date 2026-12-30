@@ -299,7 +299,7 @@ window.addEventListener('storage', renderNewTags);
     if(!('caches' in window)) return;
     caches.keys().then(keys=>{
       const nums = keys.map(k => (k.match(/^hj-hymnal-v(\d+)$/) || [])[1]).filter(Boolean).map(Number);
-      if(nums.length) el.textContent = `버전 v${Math.max(...nums)}`;
+      if(nums.length) el.textContent = `v${Math.max(...nums)}`;
     }).catch(()=>{});
   }
   show();
