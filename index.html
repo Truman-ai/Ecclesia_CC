@@ -57,11 +57,13 @@
   .card .sub{font-size:12px;color:var(--muted);font-weight:500;margin-top:2px}
   .card .chev{color:var(--muted);font-size:20px;flex:none}
 
-  /* 홈 화면에 앱 설치 — 메인 맨 아래 */
-  .install{
+  /* 메인 맨 아래: 앱 설치 버튼 + 버전 */
+  .foot{
     margin-top:auto;padding-top:36px;width:100%;
-    display:flex;justify-content:center;
+    display:flex;flex-direction:column;align-items:center;gap:12px;
   }
+  .install{width:100%;display:flex;justify-content:center}
+  .version{font-size:11.5px;color:#b3a78f;letter-spacing:.03em;min-height:1em}
   .install[hidden]{display:none}
   .install button{
     font:inherit;font-size:14px;font-weight:600;color:var(--muted);
@@ -148,8 +150,11 @@
       <div class="chev">›</div>
     </a>
   </nav>
-  <div class="install" id="install" hidden>
-    <button type="button" id="installBtn">📲 홈 화면에 앱 설치</button>
+  <div class="foot">
+    <div class="install" id="install" hidden>
+      <button type="button" id="installBtn">📲 홈 화면에 앱 설치</button>
+    </div>
+    <div class="version" id="appVersion"></div>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
@@ -283,6 +288,26 @@ window.addEventListener('storage', renderNewTags);
     if(isIOS) return openSheet(GUIDE.ios);
     openSheet(GUIDE.other);
   });
+})();
+</script>
+<script>
+/* 앱 버전 — 이 기기에 실제로 저장된 서비스 워커 캐시 이름(sw.js 의 CACHE, 예: hj-hymnal-v41)에서 읽음.
+   처음 방문해 아직 캐시가 없으면 비워 두고, 캐시가 생기거나 새 버전으로 바뀌면 다시 읽음 */
+(function(){
+  const el = document.getElementById('appVersion');
+  function show(){
+    if(!('caches' in window)) return;
+    caches.keys().then(keys=>{
+      const nums = keys.map(k => (k.match(/^hj-hymnal-v(\d+)$/) || [])[1]).filter(Boolean).map(Number);
+      if(nums.length) el.textContent = `버전 v${Math.max(...nums)}`;
+    }).catch(()=>{});
+  }
+  show();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.ready.then(()=> setTimeout(show, 500)).catch(()=>{});
+    navigator.serviceWorker.addEventListener('controllerchange', show);
+  }
+  window.addEventListener('pageshow', show);
 })();
 </script>
 <script src="./sw-register.js"></script>
