@@ -56,6 +56,49 @@
     border-radius:999px;padding:3px 8px;line-height:1.3}
   .card .sub{font-size:12px;color:var(--muted);font-weight:500;margin-top:2px}
   .card .chev{color:var(--muted);font-size:20px;flex:none}
+
+  /* 홈 화면에 앱 설치 — 메인 맨 아래 */
+  .install{
+    margin-top:auto;padding-top:36px;width:100%;
+    display:flex;justify-content:center;
+  }
+  .install[hidden]{display:none}
+  .install button{
+    font:inherit;font-size:14px;font-weight:600;color:var(--muted);
+    background:transparent;border:1px dashed #d9ccb0;border-radius:999px;
+    padding:10px 18px;cursor:pointer;
+  }
+  .install button:active{transform:scale(.97)}
+
+  /* 설치 안내 창 (열 때 만들고 닫을 때 지움 — sw-register.js 는 .backdrop 이 있는 동안 새로고침을 미룸) */
+  .backdrop{
+    position:fixed;inset:0;z-index:50;background:rgba(30,22,10,.45);
+    display:flex;align-items:flex-end;justify-content:center;
+  }
+  .sheet{
+    width:100%;max-width:460px;background:var(--surface);color:var(--ink);
+    border-radius:22px 22px 0 0;padding:22px 22px calc(var(--safe-b) + 20px);
+    box-shadow:0 -6px 24px rgba(0,0,0,.12);
+  }
+  .sheet h2{font-size:18px;font-weight:800;letter-spacing:-.01em;margin-bottom:6px}
+  .sheet .lead{font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:16px}
+  .sheet ol{list-style:none;display:flex;flex-direction:column;gap:14px;margin-bottom:20px}
+  .sheet li{display:flex;align-items:center;gap:12px;font-size:15px;line-height:1.45}
+  .sheet .num{
+    width:24px;height:24px;border-radius:50%;flex:none;background:var(--bg);
+    border:1px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:700;
+  }
+  .sheet .ico{
+    display:inline-grid;place-items:center;width:32px;height:32px;flex:none;
+    border-radius:9px;background:#eef3fb;color:#1f6fe5;font-size:19px;font-weight:800;line-height:1;
+  }
+  .sheet .ico svg{width:20px;height:20px}
+  .sheet b{font-weight:700}
+  .sheet .hint{font-size:12.5px;color:var(--muted);display:block;margin-top:2px}
+  .sheet .close{
+    width:100%;font:inherit;font-size:15px;font-weight:700;color:#fff;background:var(--ink);
+    border:0;border-radius:14px;padding:13px;cursor:pointer;
+  }
 </style>
 </head>
 <body>
@@ -105,7 +148,9 @@
       <div class="chev">›</div>
     </a>
   </nav>
-
+  <div class="install" id="install" hidden>
+    <button type="button" id="installBtn">📲 홈 화면에 앱 설치</button>
+  </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
@@ -145,6 +190,100 @@ watchUpdates(updated=>{ lastUpdated = updated; initSeen(updated); renderNewTags(
 // 섹션에 다녀와 '뒤로'로 돌아왔을 때(페이지 캐시 복원) 다시 확인
 window.addEventListener('pageshow', renderNewTags);
 window.addEventListener('storage', renderNewTags);
+</script>
+<script>
+/* 홈 화면에 앱 설치
+   - 안드로이드·PC 크롬/엣지/삼성 인터넷: 브라우저의 설치 창을 바로 띄움 (beforeinstallprompt)
+   - 아이폰·아이패드: 웹에서 설치 창을 띄울 수 없어 '공유 → 홈 화면에 추가' 안내
+   - 카카오톡 등 앱 안의 브라우저: 설치가 안 되므로 바깥 브라우저로 열기
+   - 이미 설치한 앱으로 실행 중이면 버튼을 숨김 */
+(function(){
+  const box = document.getElementById('install');
+  const ua = navigator.userAgent;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if(standalone) return;
+
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isKakao = /KAKAOTALK/i.test(ua);
+  const isInApp = isKakao || /NAVER\(inapp|Line\/|Instagram|FBAN|FBAV|BAND\/|DaumApps|everytimeApp/i.test(ua);
+
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferred = e; });
+  window.addEventListener('appinstalled', ()=>{ deferred = null; box.hidden = true; closeSheet(); });
+  box.hidden = false;
+
+  const ICON = {
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
+    add:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
+    ok:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    more:  '⋯',
+    menu:  '⋮'
+  };
+  const step = (i, ico, html) => `<li><span class="num">${i}</span><span class="ico">${ico}</span><span>${html}</span></li>`;
+
+  const GUIDE = {
+    ios: {
+      title: '아이폰 홈 화면에 설치하기',
+      lead: '아이폰은 아래 순서로 직접 추가해 주세요.',
+      steps: [
+        [ICON.share, '<b>공유 버튼</b>을 누르세요<span class="hint">사파리: 화면 아래 (안 보이면 ⋯ 버튼 안) · 크롬: 주소창 오른쪽</span>'],
+        [ICON.add,   '<b>홈 화면에 추가</b>를 누르세요<span class="hint">안 보이면 목록을 아래로 내려 찾아보세요</span>'],
+        [ICON.ok,    '오른쪽 위 <b>추가</b>를 누르면 끝!']
+      ]
+    },
+    inapp: {
+      title: '먼저 브라우저로 열어 주세요',
+      lead: '카카오톡 같은 앱 안에서는 설치가 되지 않아요. 사파리나 크롬으로 연 뒤 이 버튼을 다시 눌러 주세요.',
+      steps: [
+        [isIOS ? ICON.more : ICON.menu, `화면 ${isIOS ? '오른쪽 아래' : '오른쪽 위'}의 <b>${isIOS ? '⋯' : '⋮'} 메뉴</b>를 누르세요`],
+        [ICON.share, `<b>${isIOS ? 'Safari로 열기' : '다른 브라우저로 열기'}</b>를 누르세요`],
+        [ICON.add,   '열린 화면 맨 아래의 <b>홈 화면에 앱 설치</b>를 다시 누르세요']
+      ]
+    },
+    other: {
+      title: '홈 화면에 설치하기',
+      lead: '브라우저 메뉴에서 직접 추가해 주세요.',
+      steps: [
+        [ICON.menu, '브라우저의 <b>⋮ 메뉴</b>(또는 ≡)를 누르세요'],
+        [ICON.add,  '<b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요'],
+        [ICON.ok,   '<b>설치</b>(추가)를 누르면 끝!']
+      ]
+    }
+  };
+
+  function openSheet(g){
+    closeSheet();
+    const bd = document.createElement('div');
+    bd.className = 'backdrop';
+    bd.id = 'installSheet';
+    bd.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${g.title}">
+      <h2>${g.title}</h2><p class="lead">${g.lead}</p>
+      <ol>${g.steps.map((s,i)=>step(i+1, s[0], s[1])).join('')}</ol>
+      <button type="button" class="close">확인</button></div>`;
+    bd.addEventListener('click', e=>{ if(e.target === bd || e.target.classList.contains('close')) closeSheet(); });
+    document.body.appendChild(bd);
+  }
+  function closeSheet(){ document.getElementById('installSheet')?.remove(); }
+
+  document.getElementById('installBtn').addEventListener('click', async ()=>{
+    if(deferred){
+      deferred.prompt();
+      const { outcome } = await deferred.userChoice.catch(()=>({}));
+      deferred = null;
+      if(outcome === 'accepted') box.hidden = true;
+      return;
+    }
+    if(isKakao){
+      // 카카오톡: 기본 브라우저로 바로 열기 시도 + 안 될 때를 위한 안내
+      openSheet(GUIDE.inapp);
+      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+      return;
+    }
+    if(isInApp) return openSheet(GUIDE.inapp);
+    if(isIOS) return openSheet(GUIDE.ios);
+    openSheet(GUIDE.other);
+  });
+})();
 </script>
 <script src="./sw-register.js"></script>
 </body>
